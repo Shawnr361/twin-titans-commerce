@@ -7,6 +7,7 @@ import { IconBag, IconCheck, IconMinus, IconPlus } from '@/components/icons';
 import { CART_CHANGED_EVENT, openCartDrawer } from './CartDrawer';
 import { Price } from './Price';
 import { pickerLabels } from '@/lib/vendor';
+import { pickerVariants } from '@/lib/suppliers/variantAudit';
 import { useVariantMedia } from './VariantMediaContext';
 import { trackClient } from '@/components/analytics/Pixels';
 import { fromMinor } from '@/lib/money';
@@ -53,10 +54,23 @@ export function AddToCart({
 }) {
   const router = useRouter();
   const { showImage } = useVariantMedia();
+
+  /*
+   * What the shopper is actually offered.
+   *
+   * A supplier that pads its option list — the 3-in-1 broom set shipped
+   * fourteen buttons for two colours, twelve of them at one price with one
+   * image — produces a row nobody can read. Duplicates collapse to one
+   * button each; every variant remains orderable, and the one a ?variant=
+   * link named is never hidden, so a Google Shopping click still opens on
+   * the price it advertised.
+   */
+  const shown = pickerVariants(variants, initialVariantId);
+
   const [selectedId, setSelectedId] = useState(
     (initialVariantId && variants.some((v) => v.id === initialVariantId) ? initialVariantId : null) ??
-      variants.find((v) => v.available)?.id ??
-      variants[0]?.id
+      shown.find((v) => v.available)?.id ??
+      shown[0]?.id
   );
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -69,8 +83,8 @@ export function AddToCart({
    * Computed across the whole set, not per button: telling "Default" from
    * "Default" requires knowing the others exist.
    */
-  const labels = pickerLabels(variants.map((v) => v.title));
-  const labelFor = (id: string) => labels[variants.findIndex((v) => v.id === id)] ?? '';
+  const labels = pickerLabels(shown.map((v) => v.title));
+  const labelFor = (id: string) => labels[shown.findIndex((v) => v.id === id)] ?? '';
 
   const select = (v: VariantOption) => {
     setSelectedId(v.id);
@@ -164,7 +178,7 @@ export function AddToCart({
       </div>
 
       {/* Variants */}
-      {variants.length > 1 && (
+      {shown.length > 1 && (
         <fieldset>
           <legend className="label mb-3">
             Option
@@ -173,7 +187,7 @@ export function AddToCart({
             </span>
           </legend>
           <div className="flex flex-wrap gap-2">
-            {variants.map((v) => (
+            {shown.map((v) => (
               <button
                 key={v.id}
                 type="button"

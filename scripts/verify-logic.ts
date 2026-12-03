@@ -39,6 +39,7 @@ import {
   describeRedundancy,
   distinguishableCount,
   labelStem,
+  pickerVariants,
   redundantChoiceCount,
   survivingOptionValues,
 } from '../src/lib/suppliers/variantAudit';
@@ -941,6 +942,42 @@ void (async () => {
     survivingOptionValues(specVariants, 'Color').every((v) => v.startsWith('gary') || v.startsWith('white'))
   );
   check('an unknown axis yields nothing', survivingOptionValues(specVariants, 'Size'), []);
+
+  /*
+   * The picker: fourteen buttons become four, cheapest first, and every
+   * surviving button still carries its own id — nothing is remapped.
+   */
+  const pickerIn = broom.map((v, i) => ({ ...v, id: `v${i}`, available: true }));
+  check(
+    'the picker shows four buttons, cheapest first',
+    pickerVariants(pickerIn).map((v) => v.title),
+    // Cheapest first; the two bundle groups tie, so they keep the listing's
+    // own order and are represented by the first member each was seen with.
+    ['white-1', 'gary-1', 'gary-2', 'white-2']
+  );
+
+  /*
+   * The bug that would turn a padded listing into an unbuyable one: hiding
+   * six in-stock duplicates behind the one that sold out.
+   */
+  const soldOutFirst = [
+    { title: 'gary-2', priceMinor: 5099900, imageUrl: GRAY, id: 'a', available: false },
+    { title: 'gary-3', priceMinor: 5099900, imageUrl: GRAY, id: 'b', available: true },
+  ];
+  check('an in-stock duplicate represents its group', pickerVariants(soldOutFirst).map((v) => v.id), ['b']);
+  check(
+    'a group with nothing in stock still shows one',
+    pickerVariants([soldOutFirst[0]]).map((v) => v.id),
+    ['a']
+  );
+
+  /*
+   * A ?variant= deep link from Google Shopping must open on the exact option
+   * it advertised, even when that option would otherwise collapse away.
+   */
+  const deep = pickerVariants(pickerIn, 'v5');
+  assert('a deep-linked option is never hidden', deep.some((v) => v.id === 'v5'));
+  check('and it does not add a button', deep.length, 4);
 
   // The false positive that would make this useless: real colours at one price.
   const colours = [

@@ -139,6 +139,80 @@ export function survivingOptionValues(variants: SpecVariant[], name: string): st
   return out;
 }
 
+export interface PickerVariant extends AuditableVariant {
+  id: string;
+  available: boolean;
+}
+
+/**
+ * The options worth putting in front of a shopper, cheapest first.
+ *
+ * WHY HIDING IS SAFE HERE AND MERGING IS NOT
+ * ------------------------------------------
+ * Nothing is remapped. Each surviving button still carries its own id and
+ * still fulfils against its own supplier SKU, so an order can never be placed
+ * against a variant other than the one chosen. What is removed is only the
+ * ELEVENTH identical-looking door into the same outcome. That is a different
+ * act from merging two SKUs into one, which is what the audit still refuses to
+ * do automatically.
+ *
+ * STOCK DECIDES THE SURVIVOR
+ * --------------------------
+ * The representative is an AVAILABLE member of its group wherever one exists.
+ * Picking blindly would hide six in-stock duplicates behind one that is sold
+ * out, turning a padded listing into an unbuyable one — a worse bug than the
+ * clutter it set out to fix. A group with nothing in stock still shows one
+ * button, struck through, because a shopper who came for it needs to see that
+ * it exists and is gone.
+ *
+ * A DEEP-LINKED OPTION IS NEVER HIDDEN
+ * ------------------------------------
+ * `keepId` is the variant a ?variant= link named — a Google Shopping listing
+ * sends the shopper to one exact option at one exact price. If that option
+ * were collapsed away the page would open on a different price than the ad
+ * promised, which is both a bad surprise and a feed violation. It always
+ * survives, and it is the representative of its own group.
+ *
+ * CHEAPEST FIRST
+ * --------------
+ * The supplier's order put gary-7 first, so the page opened at ₦50,999 on a
+ * product whose entry price is ₦14,999 — the dearest option as the shopper's
+ * first impression. Ascending price makes the opening price the honest one
+ * and gives the row an order a human can follow.
+ */
+export function pickerVariants<T extends PickerVariant>(variants: T[], keepId?: string | null): T[] {
+  const groups = new Map<string, T[]>();
+  const order: string[] = [];
+
+  for (const v of variants) {
+    const stem = labelStem(v.title);
+    // No stem, or nothing to compare: it stands alone and is always shown.
+    const key = stem
+      ? `${stem}\u0000${v.priceMinor}\u0000${v.imageUrl ?? ''}`
+      : `\u0001${v.id}`;
+    if (!groups.has(key)) {
+      groups.set(key, []);
+      order.push(key);
+    }
+    groups.get(key)!.push(v);
+  }
+
+  const chosen = order.map((key) => {
+    const group = groups.get(key)!;
+    return (
+      (keepId ? group.find((v) => v.id === keepId) : undefined) ??
+      group.find((v) => v.available) ??
+      group[0]
+    );
+  });
+
+  // Stable: equal prices keep the supplier's own ordering.
+  return chosen
+    .map((v, i) => ({ v, i }))
+    .sort((a, b) => a.v.priceMinor - b.v.priceMinor || a.i - b.i)
+    .map((x) => x.v);
+}
+
 /** A one-line summary for the audit, e.g. "11 of 14 — gary-2…gary-7, white-2…white-7". */
 export function describeRedundancy(variants: AuditableVariant[]): string | null {
   const groups = redundantVariantGroups(variants);
