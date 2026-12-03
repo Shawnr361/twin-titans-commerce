@@ -27,6 +27,13 @@ import {
   distinguishableCount,
   survivingOptionValues,
 } from "@/lib/suppliers/variantAudit";
+import { readSetting } from "@/lib/settings";
+import {
+  displayTitle,
+  labelOverride,
+  VARIANT_LABELS_KEY,
+  type VariantLabelMap,
+} from "@/lib/variantLabels";
 
 export const dynamic = "force-dynamic";
 
@@ -232,10 +239,31 @@ export default async function ProductPage({
    * "grey" would be guessing at meaning, which is the one thing this block
    * promises not to do.
    */
-  const specVariants = product.variants.map((v) => ({
+  /*
+   * Merchant-supplied names, where they exist. A person who read the listing
+   * can call "gary-2" what it actually is; the store may not guess. Display
+   * only — optionValues and the supplier SKU are untouched, so nothing about
+   * fulfilment changes. See src/lib/variantLabels.
+   */
+  const variantLabels = await readSetting<VariantLabelMap>(VARIANT_LABELS_KEY, {});
+  const labelled = product.variants.map((v) => {
+    const optionValues = (v.optionValues ?? {}) as Record<string, string>;
+    return {
+      ...v,
+      optionValues,
+      title: displayTitle(variantLabels, product.id, optionValues, v.title),
+    };
+  });
+
+  const specVariants = labelled.map((v) => ({
     priceMinor: v.priceMinor,
     imageUrl: v.imageUrl,
-    optionValues: (v.optionValues ?? {}) as Record<string, string>,
+    optionValues: Object.fromEntries(
+      Object.entries(v.optionValues).map(([axis, raw]) => [
+        axis,
+        labelOverride(variantLabels, product.id, axis, raw) ?? raw,
+      ])
+    ),
   }));
 
   const specification = (() => {
@@ -253,7 +281,7 @@ export default async function ProductPage({
 
   /* The number of choices a shopper can act on, not the row count. */
   const realChoices = distinguishableCount(
-    product.variants.map((v) => ({
+    labelled.map((v) => ({
       title: v.title,
       priceMinor: v.priceMinor,
       imageUrl: v.imageUrl,
@@ -461,7 +489,7 @@ export default async function ProductPage({
 
             <div className="mt-8">
               <AddToCart
-                variants={product.variants.map((v) => ({
+                variants={labelled.map((v) => ({
                   id: v.id,
                   sku: v.sku,
                   title: v.title,

@@ -7,7 +7,13 @@ import { prisma } from '@/lib/db';
 import { formatMoney } from '@/lib/money';
 import { EditPricing } from '@/components/admin/EditPricing';
 import { auditMargin } from '@/lib/pricing';
-import { getPricingRules, getStoreSettings } from '@/lib/settings';
+import { getPricingRules, getStoreSettings, readSetting } from '@/lib/settings';
+import { EditLabels } from '@/components/admin/EditLabels';
+import {
+  VARIANT_LABELS_KEY,
+  nameableValues,
+  type VariantLabelMap,
+} from '@/lib/variantLabels';
 
 export const metadata = { title: 'Products' };
 export const dynamic = 'force-dynamic';
@@ -33,7 +39,16 @@ export default async function AdminProductsPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const [settings, rules] = await Promise.all([getStoreSettings(), getPricingRules()]);
+  const [settings, rules, variantLabels] = await Promise.all([
+    getStoreSettings(),
+    getPricingRules(),
+    /*
+     * One read for the whole page. The map is a single Setting row covering
+     * every product, so fetching it per row would be the same query 126 times
+     * over to answer a question already answered.
+     */
+    readSetting<VariantLabelMap>(VARIANT_LABELS_KEY, {}),
+  ]);
 
   const query = ((await searchParams).q ?? '').trim();
 
@@ -240,7 +255,26 @@ export default async function AdminProductsPage({
                     single item is priced badly — without this the only fix was
                     to move the global margin and re-price the whole catalogue.
                   */}
-                  <EditPricing productId={product.id} currentMarginPct={rules.marginPct} />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <EditPricing productId={product.id} currentMarginPct={rules.marginPct} />
+
+                    {/*
+                      Naming the supplier's opaque option values — "gary-2" into
+                      "Grey — 4-piece set". The store must not infer those names
+                      (a price step is evidence of a multi-pack, not a statement
+                      of one), but a merchant who read the listing can assert
+                      them. See src/lib/variantLabels.ts.
+                    */}
+                    <EditLabels
+                      productId={product.id}
+                      axes={nameableValues(
+                        product.variants.map((v) => ({
+                          optionValues: (v.optionValues ?? {}) as Record<string, string>,
+                        }))
+                      )}
+                      current={variantLabels[product.id] ?? {}}
+                    />
+                  </div>
                 </div>
 
                 {worst && (

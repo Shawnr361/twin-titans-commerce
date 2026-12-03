@@ -36,6 +36,12 @@ import {
 } from '../src/lib/settings';
 import { FALLBACK_RATES } from '../src/lib/fx';
 import {
+  displayTitle,
+  mergeLabels,
+  nameableValues,
+  type VariantLabelMap,
+} from '../src/lib/variantLabels';
+import {
   describeRedundancy,
   distinguishableCount,
   labelStem,
@@ -993,6 +999,96 @@ void (async () => {
       { title: 'gary-2', priceMinor: 5099900, imageUrl: GRAY },
       { title: 'gary-3', priceMinor: 5099900, imageUrl: WHITE },
     ]) === 0
+  );
+
+  console.log('\n── Merchant variant labels ─────────────────────');
+
+  /*
+   * The store cannot name "gary-2" — the listing never says what the number
+   * means, and a 3.3x price step is evidence of a multi-pack rather than a
+   * statement of one. A merchant who read the listing can. These checks hold
+   * the line between the two: an un-named product must read EXACTLY as the
+   * importer left it, and a label must never reach what we buy against.
+   */
+  const labels: VariantLabelMap = {
+    broom: { Color: { 'gary-2': 'Grey — 4-piece set', 'white-1': '' } },
+  };
+
+  check(
+    'a named value is shown',
+    displayTitle(labels, 'broom', { Color: 'gary-2' }, 'Color: gary-2'),
+    'Color: Grey — 4-piece set'
+  );
+  check(
+    'an un-named value keeps the supplier wording',
+    displayTitle(labels, 'broom', { Color: 'gary-7' }, 'Color: gary-7'),
+    'Color: gary-7'
+  );
+  check(
+    'a blank override is not a label',
+    displayTitle(labels, 'broom', { Color: 'white-1' }, 'Color: white-1'),
+    'Color: white-1'
+  );
+  check(
+    'another product is untouched',
+    displayTitle(labels, 'sofa', { Color: 'gary-2' }, 'Color: gary-2'),
+    'Color: gary-2'
+  );
+  check(
+    'with no labels at all the importer title comes back byte for byte',
+    displayTitle({}, 'broom', { Color: 'gary-2' }, 'Color: gary-2 (importer wording)'),
+    'Color: gary-2 (importer wording)'
+  );
+  // A half-finished job must still read correctly across two axes.
+  check(
+    'a second axis survives naming the first',
+    displayTitle(labels, 'broom', { Color: 'gary-2', Size: 'L' }, 'Color: gary-2 / Size: L'),
+    'Color: Grey — 4-piece set / Size: L'
+  );
+  check(
+    'a variant with no options falls back',
+    displayTitle(labels, 'broom', {}, 'Default'),
+    'Default'
+  );
+
+  check(
+    'the nameable values are listed per axis in first-seen order',
+    nameableValues([
+      { optionValues: { Color: 'gary-1', Size: 'L' } },
+      { optionValues: { Color: 'white-1', Size: 'L' } },
+      { optionValues: { Color: 'gary-1', Size: 'XL' } },
+    ]),
+    [
+      { axis: 'Color', values: ['gary-1', 'white-1'] },
+      { axis: 'Size', values: ['L', 'XL'] },
+    ]
+  );
+  check('a product with no options offers nothing to name', nameableValues([{}]), []);
+
+  /*
+   * Emptying the box is how anyone expects to undo this, and without it the
+   * only way back to the supplier's wording would be retyping it exactly.
+   */
+  const merged = mergeLabels(labels, 'broom', {
+    Color: { 'gary-2': '', 'gary-7': '  Grey — single  ' },
+  });
+  check('an empty string clears an override', merged.broom?.Color?.['gary-2'], undefined);
+  check('and a new label is trimmed', merged.broom?.Color?.['gary-7'], 'Grey — single');
+  check(
+    'clearing the last label drops the product entirely',
+    mergeLabels({ broom: { Color: { 'gary-2': 'Grey' } } }, 'broom', {
+      Color: { 'gary-2': '' },
+    }).broom,
+    undefined
+  );
+  check(
+    'a second product is added without disturbing the first',
+    mergeLabels(labels, 'sofa', { Color: { beige: 'Beige' } }).broom?.Color?.['gary-2'],
+    'Grey — 4-piece set'
+  );
+  assert(
+    'merging never invents an axis the merchant did not send',
+    Object.keys(mergeLabels(labels, 'broom', {}).broom ?? {}).join() === 'Color'
   );
 
   console.log(
