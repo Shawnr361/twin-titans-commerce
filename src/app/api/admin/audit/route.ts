@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { getStoreSettings } from '@/lib/settings';
 import { isMailConfigured } from '@/lib/mail';
 import { isAliexpressConfigured, storedToken } from '@/lib/suppliers/aliexpress-api';
+import { describeRedundancy, redundantChoiceCount } from '@/lib/suppliers/variantAudit';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +69,7 @@ export async function GET() {
             costMinor: true,
             compareAtMinor: true,
             supplierVariantId: true,
+            imageUrl: true,
           },
         },
       },
@@ -220,6 +222,28 @@ export async function GET() {
     detail:
       'Reachable only by direct link or search — they do not appear under any department, so most visitors will never see them.',
     examples: uncollected.slice(0, 6),
+  });
+
+  /*
+   * Options a shopper cannot tell apart.
+   *
+   * The 3-in-1 broom set shipped fourteen buttons for two colours: twelve of
+   * them shared one price and one image, so eleven were a choice with no
+   * consequence. The importer mirrored the supplier correctly — nothing
+   * downstream had ever asked whether the result made sense to a human.
+   */
+  const confusing = active
+    .map((p) => ({ title: p.title, extra: redundantChoiceCount(p.variants), detail: describeRedundancy(p.variants) }))
+    .filter((p) => p.extra > 0)
+    .sort((a, b) => b.extra - a.extra);
+  add({
+    id: 'indistinguishable-variants',
+    severity: 'warning',
+    title: 'Live products with options a shopper cannot tell apart',
+    count: confusing.length,
+    detail:
+      'Several options share one price, one image and one name stem, so the choice carries no information — and the picker defaults to whichever comes first, which may be the dearest. Decide which to keep, then remove the rest by hand: merging them automatically would risk fulfilling against the wrong SKU.',
+    examples: confusing.slice(0, 6).map((p) => `${p.title.slice(0, 40)} — ${p.detail}`),
   });
 
   const drafts = products.filter((p) => p.status !== 'ACTIVE').map((p) => p.title.slice(0, 56));

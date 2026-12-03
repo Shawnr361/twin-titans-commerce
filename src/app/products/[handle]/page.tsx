@@ -23,6 +23,10 @@ import { CARD_SELECT, toCard } from "@/lib/catalog";
 import { formatMoney } from "@/lib/money";
 import { getStoreSettings } from "@/lib/settings";
 import { DELIVERY_DAYS, DISPATCH_DAYS } from "@/content/delivery";
+import {
+  distinguishableCount,
+  survivingOptionValues,
+} from "@/lib/suppliers/variantAudit";
 
 export const dynamic = "force-dynamic";
 
@@ -216,21 +220,45 @@ export default async function ProductPage({
     return raw.videos.filter((v): v is string => typeof v === "string" && v.length > 8);
   })();
 
+  /*
+   * GUARDED AGAINST A SUPPLIER'S PADDING.
+   *
+   * Raw values are printed only after the indistinguishable ones collapse.
+   * The 3-in-1 broom set listed fourteen "Color" values — gary-1…7 and
+   * white-1…7 — of which twelve shared one price and one image, so the row
+   * read as a wall of near-identical words and "14 options available"
+   * promised a range that did not exist. One of each genuinely different
+   * outcome survives, in the supplier's own wording: correcting "gary" to
+   * "grey" would be guessing at meaning, which is the one thing this block
+   * promises not to do.
+   */
+  const specVariants = product.variants.map((v) => ({
+    priceMinor: v.priceMinor,
+    imageUrl: v.imageUrl,
+    optionValues: (v.optionValues ?? {}) as Record<string, string>,
+  }));
+
   const specification = (() => {
-    const byName = new Map<string, Set<string>>();
-    for (const variant of product.variants) {
-      const values = (variant.optionValues ?? {}) as Record<string, string>;
-      for (const [name, value] of Object.entries(values)) {
+    const names: string[] = [];
+    for (const variant of specVariants) {
+      for (const [name, value] of Object.entries(variant.optionValues)) {
         if (!name || !value) continue;
-        if (!byName.has(name)) byName.set(name, new Set());
-        byName.get(name)!.add(value);
+        if (!names.includes(name)) names.push(name);
       }
     }
-    return Array.from(byName.entries()).map(([name, values]) => ({
-      name,
-      values: Array.from(values),
-    }));
+    return names
+      .map((name) => ({ name, values: survivingOptionValues(specVariants, name) }))
+      .filter((spec) => spec.values.length > 0);
   })();
+
+  /* The number of choices a shopper can act on, not the row count. */
+  const realChoices = distinguishableCount(
+    product.variants.map((v) => ({
+      title: v.title,
+      priceMinor: v.priceMinor,
+      imageUrl: v.imageUrl,
+    }))
+  );
 
   const galleryImages = (() => {
     const seen = new Set<string>();
@@ -569,7 +597,7 @@ export default async function ProductPage({
                     </div>
                   ))}
                   <div
-                    className={`flex gap-5 py-4 ${product.variants.length > 1 ? '' : 'hidden'}`}
+                    className={`flex gap-5 py-4 ${realChoices > 1 ? '' : 'hidden'}`}
                   >
                     <dt className="label w-28 shrink-0 pt-0.5">Choices</dt>
                     <dd className="min-w-0 text-body text-greige">
@@ -580,7 +608,7 @@ export default async function ProductPage({
                         there. Same reason the placeholder variant is never
                         printed as "Default".
                       */}
-                      {product.variants.length} options available
+                      {realChoices} options available
                     </dd>
                   </div>
                   {/*

@@ -35,6 +35,13 @@ import {
   DEFAULT_SETTINGS,
 } from '../src/lib/settings';
 import { FALLBACK_RATES } from '../src/lib/fx';
+import {
+  describeRedundancy,
+  distinguishableCount,
+  labelStem,
+  redundantChoiceCount,
+  survivingOptionValues,
+} from '../src/lib/suppliers/variantAudit';
 
 let failures = 0;
 
@@ -884,6 +891,72 @@ void (async () => {
     findOrderNumber({ request_id: '2140d60217885421868464983' }) === null
   );
   check('a shape we have not seen still yields the number', String(findOrderNumber({ a: { b: ['3076176116292701'] } })), '3076176116292701');
+
+  console.log('\n── Indistinguishable variants ────────────────────────');
+
+  check('a trailing index is stripped', labelStem('gary-7'), 'gary');
+  check('a space-separated index too', labelStem('white 2'), 'white');
+  check('a plain colour keeps its name', labelStem('Red'), 'red');
+  // A capacity is not an index: stripping it would merge two real choices.
+  check('a size is left alone', labelStem('64GB'), '64gb');
+
+  const GRAY = 'https://img/gray.jpg';
+  const WHITE = 'https://img/white.jpg';
+  const broom = [
+    { title: 'gary-1', priceMinor: 1599900, imageUrl: GRAY },
+    ...[2, 3, 4, 5, 6, 7].map((n) => ({ title: `gary-${n}`, priceMinor: 5099900, imageUrl: GRAY })),
+    { title: 'white-1', priceMinor: 1499900, imageUrl: WHITE },
+    ...[2, 3, 4, 5, 6, 7].map((n) => ({ title: `white-${n}`, priceMinor: 5099900, imageUrl: WHITE })),
+  ];
+  /*
+   * The real listing: fourteen buttons, four outcomes a shopper can actually
+   * distinguish (each colour as a single, each colour as the bundle).
+   */
+  check('the broom set reports ten dead options', redundantChoiceCount(broom), 10);
+  check(
+    'and names the ranges',
+    describeRedundancy(broom),
+    '10 of 14 — gary-2…gary-7, white-2…white-7'
+  );
+
+  /*
+   * The Specification block: fourteen words become four, and the count stops
+   * promising a range that is not there.
+   */
+  const specVariants = broom.map((v) => ({
+    priceMinor: v.priceMinor,
+    imageUrl: v.imageUrl,
+    optionValues: { Color: v.title },
+  }));
+  check('the spec row keeps one of each real outcome', survivingOptionValues(specVariants, 'Color'), [
+    'gary-1',
+    'gary-2',
+    'white-1',
+    'white-2',
+  ]);
+  check('and the choice count is the honest one', distinguishableCount(broom), 4);
+  // Never renamed: "gary" is the supplier's word, and correcting it is a guess.
+  assert(
+    'the supplier wording survives untouched',
+    survivingOptionValues(specVariants, 'Color').every((v) => v.startsWith('gary') || v.startsWith('white'))
+  );
+  check('an unknown axis yields nothing', survivingOptionValues(specVariants, 'Size'), []);
+
+  // The false positive that would make this useless: real colours at one price.
+  const colours = [
+    { title: 'Red', priceMinor: 500000, imageUrl: null },
+    { title: 'Blue', priceMinor: 500000, imageUrl: null },
+  ];
+  assert('two real colours at one price are not flagged', redundantChoiceCount(colours) === 0);
+  assert('a lone variant is never redundant', redundantChoiceCount([broom[0]]) === 0);
+  // Same stem and price, but different photos: the image is the distinction.
+  assert(
+    'a differing image keeps options apart',
+    redundantChoiceCount([
+      { title: 'gary-2', priceMinor: 5099900, imageUrl: GRAY },
+      { title: 'gary-3', priceMinor: 5099900, imageUrl: WHITE },
+    ]) === 0
+  );
 
   console.log(
     `\n${failures === 0 ? '✓ ALL CHECKS PASSED' : `✗ ${failures} CHECK(S) FAILED`}\n`
