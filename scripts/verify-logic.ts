@@ -1121,6 +1121,19 @@ void (async () => {
   check('and it declares a country code', BUSINESS.postal.addressCountry, 'NG');
 
   const docs = buildPolicies(DEFAULT_SETTINGS);
+  /*
+   * The layout already appends " — <store name>" to every title, so a seoTitle
+   * that names the store too renders "Terms of service — Twin Titans Emporium
+   * — Twin Titans Emporium". All five pages read that way in search results
+   * for months. It is small, but "use a professional design" is on the same
+   * Misrepresentation checklist as everything else here.
+   */
+  for (const d of docs) {
+    assert(
+      `${d.handle} does not repeat the store name in its title`,
+      !d.seoTitle.includes(DEFAULT_SETTINGS.storeName)
+    );
+  }
   const aboutDoc = docs.find((d) => d.handle === 'about');
   assert('an About page is generated', aboutDoc != null);
   assert(

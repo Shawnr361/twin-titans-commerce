@@ -101,7 +101,7 @@ export function buildPolicies(settings: StoreSettings): PolicyDoc[] {
   const terms: PolicyDoc = {
     handle: 'terms',
     title: 'Terms of service',
-    seoTitle: `Terms of service — ${store}`,
+    seoTitle: `Terms of service`,
     seoDescription: `The terms on which ${store} sells and delivers goods, covering ordering, pricing, delivery, returns and liability.`,
     bodyHtml: `
 <p><strong>Effective ${EFFECTIVE}.</strong> These terms govern your use of this website and every order you place with ${who}. Please read them before ordering — by placing an order you accept them.</p>
@@ -178,7 +178,7 @@ export function buildPolicies(settings: StoreSettings): PolicyDoc[] {
   const privacy: PolicyDoc = {
     handle: 'privacy',
     title: 'Privacy policy',
-    seoTitle: `Privacy policy — ${store}`,
+    seoTitle: `Privacy policy`,
     seoDescription: `How ${store} collects, uses, shares and protects your personal data, and the rights you have under the Nigeria Data Protection Act 2023.`,
     bodyHtml: `
 <p><strong>Effective ${EFFECTIVE}.</strong> This policy explains what we do with your personal data when you visit this site or place an order. ${who} is the <strong>data controller</strong> for that data under the Nigeria Data Protection Act 2023 (the "NDPA").</p>
@@ -245,7 +245,7 @@ export function buildPolicies(settings: StoreSettings): PolicyDoc[] {
   const returns: PolicyDoc = {
     handle: 'returns',
     title: 'Returns & refunds',
-    seoTitle: `Returns & refunds — ${store}`,
+    seoTitle: `Returns & refunds`,
     seoDescription: `How to return an item to ${store}, what can and cannot be returned, and how refunds are processed.`,
     bodyHtml: `
 <p><strong>Effective ${EFFECTIVE}.</strong> This policy forms part of our <a href="/pages/terms">Terms of service</a> and applies to every order placed with ${who}. Nothing in it removes your statutory rights under the Federal Competition and Consumer Protection Act 2018.</p>
@@ -301,7 +301,7 @@ export function buildPolicies(settings: StoreSettings): PolicyDoc[] {
   const shipping: PolicyDoc = {
     handle: 'shipping',
     title: 'Shipping & delivery',
-    seoTitle: `Shipping & delivery — ${store}`,
+    seoTitle: `Shipping & delivery`,
     seoDescription: `Dispatch times, delivery estimates, charges, tracking and customs information for ${store} orders.`,
     bodyHtml: `
 <p><strong>Effective ${EFFECTIVE}.</strong> This policy forms part of our <a href="/pages/terms">Terms of service</a> and applies to every order placed with ${who}.</p>
@@ -359,7 +359,7 @@ export function buildPolicies(settings: StoreSettings): PolicyDoc[] {
   const about: PolicyDoc = {
     handle: 'about',
     title: 'About us',
-    seoTitle: `About ${store} — who we are`,
+    seoTitle: `About us — who we are`,
     seoDescription: `${store} is a trading name of ${BUSINESS.legalName}${
       BUSINESS.rcNumber ? `, RC ${BUSINESS.rcNumber}` : ''
     }, registered in Nigeria. Who we are, how we source what we sell, and how to reach a person.`,
