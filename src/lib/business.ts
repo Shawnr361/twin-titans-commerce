@@ -17,6 +17,12 @@
  * can never drift apart and start contradicting each other — which is itself
  * the thing the policy is looking for.
  *
+ * THIS IS THE SHOP, NOT A HOME
+ * ----------------------------
+ * The address below is the trading premises in Abeokuta. A second address in
+ * Kaduna exists on some older records; it is a private home and must never
+ * appear here or anywhere customer-facing.
+ *
  * REGISTER SPELLING IS REPRODUCED, NOT CORRECTED
  * ----------------------------------------------
  * "Prinnacle" is how the Corporate Affairs Commission record reads. An
@@ -30,9 +36,13 @@ export const BUSINESS = {
   rcNumber: '8177973',
   registrar: 'Corporate Affairs Commission, Nigeria',
 
-  /** The single line used in legal prose, where it must read as filed. */
+  /**
+   * The single line used in legal prose. City and postcode are spelled out
+   * because Google Merchant Center stores them as separate required fields,
+   * and the Misrepresentation check compares that record against this page.
+   */
   address:
-    'Shop 1 and 2, Late Ganiyu Adegboyega Shopping Complex, Prinnacle Junction, Ijaye-Titun Rounder, Ogun State, Nigeria',
+    'Shop 1 and 2, Late Ganiyu Adegboyega Shopping Complex, Prinnacle Junction, Ijaye-Titun Rounder, Abeokuta 110001, Ogun State, Nigeria',
 
   /*
    * The same address split for schema.org PostalAddress. Kept beside the one
@@ -44,8 +54,9 @@ export const BUSINESS = {
   postal: {
     streetAddress:
       'Shop 1 and 2, Late Ganiyu Adegboyega Shopping Complex, Prinnacle Junction, Ijaye-Titun Rounder',
-    addressLocality: 'Ijaye-Titun',
+    addressLocality: 'Abeokuta',
     addressRegion: 'Ogun State',
+    postalCode: '110001',
     addressCountry: 'NG',
   },
 } as const;

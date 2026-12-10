@@ -1119,6 +1119,16 @@ void (async () => {
       BUSINESS.address.includes(BUSINESS.postal.addressRegion)
   );
   check('and it declares a country code', BUSINESS.postal.addressCountry, 'NG');
+  /*
+   * City and postcode are separate required fields in Merchant Center, and the
+   * policy review compares that record against this page. If one side gains a
+   * town or a code and the other does not, the two stop matching silently.
+   */
+  assert(
+    'the printed address carries the city and postcode',
+    BUSINESS.address.includes(BUSINESS.postal.addressLocality) &&
+      BUSINESS.address.includes(BUSINESS.postal.postalCode)
+  );
 
   const docs = buildPolicies(DEFAULT_SETTINGS);
   /*

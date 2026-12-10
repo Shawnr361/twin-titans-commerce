@@ -76,7 +76,7 @@ export default async function ContactPage() {
           )}
 
           <div>
-            <h2 className="label mb-3">Registered office</h2>
+            <h2 className="label mb-3">Store address</h2>
             <p className="text-body text-greige">{BUSINESS.legalName}</p>
             {BUSINESS.rcNumber && (
               <p className="mt-1 text-label text-quiet">
@@ -84,9 +84,9 @@ export default async function ContactPage() {
               </p>
             )}
             <address className="mt-3 text-body not-italic text-greige">{BUSINESS.address}</address>
-            <p className="mt-3 text-label text-quiet">
-              This is our registered office, not a collection point — orders are delivered by
-              courier.
+                        <p className="mt-3 text-label text-quiet">
+              Our shop in Abeokuta. Online orders are delivered by courier rather than collected
+              here.
             </p>
           </div>
         </aside>
