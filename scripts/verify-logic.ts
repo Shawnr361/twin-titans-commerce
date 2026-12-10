@@ -35,6 +35,8 @@ import {
   DEFAULT_SETTINGS,
 } from '../src/lib/settings';
 import { FALLBACK_RATES } from '../src/lib/fx';
+import { BUSINESS, registeredAs } from '../src/lib/business';
+import { buildPolicies } from '../src/content/policies';
 import {
   displayTitle,
   mergeLabels,
@@ -1090,6 +1092,67 @@ void (async () => {
     'merging never invents an axis the merchant did not send',
     Object.keys(mergeLabels(labels, 'broom', {}).broom ?? {}).join() === 'Color'
   );
+
+  console.log('\n── Business identity ───────────────────────');
+
+  /*
+   * Google stopped all 143 products on 10 December 2026 for Misrepresentation,
+   * whose first requirement is transparency about who the business is. These
+   * checks exist so that never silently regresses to a brand name and a logo:
+   * an empty identity must fail here rather than on the storefront, where
+   * nobody would notice until the catalogue stopped showing again.
+   */
+  assert('the legal name is set', BUSINESS.legalName.trim().length > 0);
+  assert('the RC number is set', BUSINESS.rcNumber.trim().length > 0);
+  assert('the registered address is set', BUSINESS.address.trim().length > 0);
+  check('the one-line form carries both', registeredAs(), 'THE TWIN TITANS LTD (RC 8177973)');
+
+  /*
+   * The structured address feeds schema.org PostalAddress while the one-liner
+   * feeds legal prose. They are written separately on purpose, so the risk is
+   * that one is edited and the other is not — markup disagreeing with the page
+   * is itself a misrepresentation signal.
+   */
+  assert(
+    'the structured address agrees with the printed one',
+    BUSINESS.address.startsWith(BUSINESS.postal.streetAddress) &&
+      BUSINESS.address.includes(BUSINESS.postal.addressRegion)
+  );
+  check('and it declares a country code', BUSINESS.postal.addressCountry, 'NG');
+
+  const docs = buildPolicies(DEFAULT_SETTINGS);
+  const aboutDoc = docs.find((d) => d.handle === 'about');
+  assert('an About page is generated', aboutDoc != null);
+  assert(
+    'and it names the registered company',
+    (aboutDoc?.bodyHtml ?? '').includes(BUSINESS.legalName) &&
+      (aboutDoc?.bodyHtml ?? '').includes(BUSINESS.rcNumber)
+  );
+  assert(
+    'and it prints the registered address',
+    (aboutDoc?.bodyHtml ?? '').includes(BUSINESS.address)
+  );
+  /*
+   * The disclosure a dropshipping store is tempted to leave out, and the one
+   * the policy is really asking for: that stock is not held and suppliers ship
+   * direct. Pinned here because it is the sentence most likely to be softened
+   * later by someone who thinks it loses sales.
+   */
+  assert(
+    'and it states plainly that stock is not held',
+    /do not hold most of our catalogue in stock/i.test(aboutDoc?.bodyHtml ?? '')
+  );
+  assert(
+    'and it explains the delivery window that follows from it',
+    (aboutDoc?.bodyHtml ?? '').includes('7–21 days')
+  );
+  // Every legal page must still identify the seller, which was already true.
+  for (const d of docs) {
+    assert(
+      `${d.handle} identifies the seller`,
+      d.handle === 'about' || d.bodyHtml.includes(BUSINESS.legalName)
+    );
+  }
 
   console.log(
     `\n${failures === 0 ? '✓ ALL CHECKS PASSED' : `✗ ${failures} CHECK(S) FAILED`}\n`

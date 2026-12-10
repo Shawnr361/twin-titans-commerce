@@ -8,6 +8,7 @@ import { ChatWidget } from '@/components/layout/ChatWidget';
 import { CartDrawer } from '@/components/commerce/CartDrawer';
 import { SearchOverlay } from '@/components/commerce/SearchOverlay';
 import { getStoreSettings } from '@/lib/settings';
+import { BUSINESS } from '@/lib/business';
 import { getTrackingSettings } from '@/lib/tracking';
 import { Pixels } from '@/components/analytics/Pixels';
 import './globals.css';
@@ -154,12 +155,47 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           url: `${siteUrl}/`,
         },
         {
+          /*
+           * The legal identity, in the form a crawler reads.
+           *
+           * This carried only a name, a URL and a logo when Google's Shopping
+           * review stopped the whole catalogue for Misrepresentation. The
+           * markup said a brand existed; it said nothing about there being a
+           * registered company behind it, where that company is, or how to
+           * reach it — the exact questions the policy asks.
+           *
+           * Every field below is also printed on the page itself (footer,
+           * About, Contact). Markup that claims more than the page shows is a
+           * misrepresentation signal in its own right, so the two are built
+           * from one module and cannot drift.
+           */
           '@context': 'https://schema.org',
-          '@type': 'Organization',
+          '@type': 'OnlineStore',
           name: settings.storeName,
+          legalName: BUSINESS.legalName,
           url: `${siteUrl}/`,
           logo: `${siteUrl}/icon.png`,
+          address: { '@type': 'PostalAddress', ...BUSINESS.postal },
+          ...(BUSINESS.rcNumber
+            ? {
+                identifier: {
+                  '@type': 'PropertyValue',
+                  name: 'RC number',
+                  value: BUSINESS.rcNumber,
+                  description: BUSINESS.registrar,
+                },
+              }
+            : {}),
           ...(settings.supportEmail ? { email: settings.supportEmail } : {}),
+          ...(settings.supportPhone ? { telephone: settings.supportPhone } : {}),
+          contactPoint: {
+            '@type': 'ContactPoint',
+            contactType: 'customer support',
+            url: `${siteUrl}/pages/contact`,
+            ...(settings.supportEmail ? { email: settings.supportEmail } : {}),
+            ...(settings.supportPhone ? { telephone: settings.supportPhone } : {}),
+            availableLanguage: 'en',
+          },
         },
       ]
     : [];

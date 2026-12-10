@@ -1,6 +1,7 @@
 import { formatMoney } from '@/lib/money';
 import type { StoreSettings } from '@/lib/settings';
 import { deliveryWindow, dispatchWindow } from '@/content/delivery';
+import { BUSINESS } from '@/lib/business';
 
 /**
  * The store's legal pages, generated from live settings.
@@ -31,21 +32,16 @@ import { deliveryWindow, dispatchWindow } from '@/content/delivery';
  */
 
 /**
- * Trading details. Fill in what applies; anything left empty is omitted from the
- * rendered page rather than printed as a placeholder, because "[RC number]"
- * sitting on a live policy page reads as an abandoned store.
+ * Trading details. Anything left empty is omitted from the rendered page rather
+ * than printed as a placeholder, because "[RC number]" sitting on a live policy
+ * page reads as an abandoned store.
+ *
+ * These moved to src/lib/business.ts once the footer, About, Contact and the
+ * Organization markup all needed them too — Google stopped the catalogue for
+ * Misrepresentation while the company details existed only down here. Still
+ * re-exported so the policy documents read as one piece.
  */
-export const BUSINESS = {
-  legalName: 'THE TWIN TITANS LTD',
-  rcNumber: '8177973',
-  /*
-   * As filed with the Corporate Affairs Commission on 14 January 2025.
-   * "Prinnacle" is the CAC record's own spelling and is reproduced rather than
-   * corrected — the identity statement should match the register.
-   */
-  address:
-    'Shop 1 and 2, Late Ganiyu Adegboyega Shopping Complex, Prinnacle Junction, Ijaye-Titun Rounder, Ogun State, Nigeria',
-};
+export { BUSINESS };
 
 const EFFECTIVE = '25 August 2026';
 
@@ -252,7 +248,7 @@ export function buildPolicies(settings: StoreSettings): PolicyDoc[] {
     seoTitle: `Returns & refunds — ${store}`,
     seoDescription: `How to return an item to ${store}, what can and cannot be returned, and how refunds are processed.`,
     bodyHtml: `
-<p><strong>Effective ${EFFECTIVE}.</strong> This policy forms part of our <a href="/pages/terms">Terms of service</a>. Nothing in it removes your statutory rights under the Federal Competition and Consumer Protection Act 2018.</p>
+<p><strong>Effective ${EFFECTIVE}.</strong> This policy forms part of our <a href="/pages/terms">Terms of service</a> and applies to every order placed with ${who}. Nothing in it removes your statutory rights under the Federal Competition and Consumer Protection Act 2018.</p>
 
 <h2>Start every return with us first</h2>
 <p>Contact us ${how} <strong>before</strong> sending anything back, quoting your order number. We will confirm whether the item is returnable and give you a return address and a reference.</p>
@@ -308,7 +304,7 @@ export function buildPolicies(settings: StoreSettings): PolicyDoc[] {
     seoTitle: `Shipping & delivery — ${store}`,
     seoDescription: `Dispatch times, delivery estimates, charges, tracking and customs information for ${store} orders.`,
     bodyHtml: `
-<p><strong>Effective ${EFFECTIVE}.</strong> This policy forms part of our <a href="/pages/terms">Terms of service</a>.</p>
+<p><strong>Effective ${EFFECTIVE}.</strong> This policy forms part of our <a href="/pages/terms">Terms of service</a> and applies to every order placed with ${who}.</p>
 
 <h2>What delivery costs</h2>
 <p>${shippingLine(settings)} The exact charge for your order is shown at checkout before you pay.</p>
@@ -338,5 +334,73 @@ export function buildPolicies(settings: StoreSettings): PolicyDoc[] {
 `.trim(),
   };
 
-  return [terms, returns, shipping, privacy];
+  /*
+   * ABOUT — the page that says who runs this shop and how it actually works.
+   *
+   * Written on 10 December 2026, after Google's Shopping review stopped all
+   * 143 products from showing in every country: "there is reason to believe
+   * that customers are being misled". The store had no About page at all, and
+   * the company behind it was named only in the small print of Terms.
+   *
+   * The second section is the one that matters and the one a dropshipping
+   * store is usually tempted to leave out. Saying plainly that most items are
+   * not held in stock, that suppliers ship them direct and often from abroad,
+   * and that this is why delivery runs to weeks, costs nothing we were not
+   * already disclosing in the shipping policy — and it is the difference
+   * between a shop whose long delivery times are explained and one where the
+   * customer discovers them after paying. The second is what the policy means
+   * by misleading.
+   *
+   * Nothing here is a founding story or a claim about scale, because none of
+   * that is checkable and an unverifiable boast on an About page is the kind
+   * of thing that attracts the flag rather than clears it. Every fact below is
+   * either on the CAC register or is how the shop demonstrably operates.
+   */
+  const about: PolicyDoc = {
+    handle: 'about',
+    title: 'About us',
+    seoTitle: `About ${store} — who we are`,
+    seoDescription: `${store} is a trading name of ${BUSINESS.legalName}${
+      BUSINESS.rcNumber ? `, RC ${BUSINESS.rcNumber}` : ''
+    }, registered in Nigeria. Who we are, how we source what we sell, and how to reach a person.`,
+    bodyHtml: `
+<p>${store} is an online shop selling homeware, beauty, pet, lighting and gaming goods to customers in Nigeria and internationally.</p>
+
+<h2>Who we are</h2>
+<p>This shop is operated by <strong>${BUSINESS.legalName}</strong>${
+      BUSINESS.rcNumber
+        ? `, a company registered in Nigeria with the ${BUSINESS.registrar} under number <strong>RC ${BUSINESS.rcNumber}</strong>`
+        : ''
+    }.</p>
+<p>Our registered address is:</p>
+<p>${BUSINESS.address}</p>
+<p>You are welcome to check that registration against the public register before you buy from us.</p>
+
+<h2>How we source what we sell</h2>
+<p>We want to be straightforward about how this shop works, because it affects when your parcel arrives.</p>
+<p><strong>We do not hold most of our catalogue in stock.</strong> We select products from manufacturers and wholesale suppliers — many of them outside Nigeria — and when you order, the item is packed and dispatched by that supplier and sent to you directly. We do not manufacture what we sell, and we do not claim to.</p>
+<p>That model is why:</p>
+<ul>
+  <li>delivery takes <strong>${deliveryWindow}</strong> after dispatch rather than a day or two, and dispatch itself takes ${dispatchWindow};</li>
+  <li>items from one order can arrive separately, in more than one parcel;</li>
+  <li>customs duty or import charges can apply to goods arriving from abroad, and are set by the authorities rather than by us;</li>
+  <li>tracking can be quiet for several days while a parcel moves between countries.</li>
+</ul>
+<p>All of this is set out in full in our <a href="/pages/shipping">Shipping &amp; delivery</a> policy, and we would rather you knew it before you paid than after.</p>
+
+<h2>What we hold ourselves to</h2>
+<ul>
+  <li><strong>Honest prices.</strong> The price you see is the price you pay in the currency shown. We do not advertise an inflated "was" price to make a discount look larger than it is.</li>
+  <li><strong>A tracking number on every order</strong>, emailed as soon as your parcel ships.</li>
+  <li><strong>Real returns.</strong> Our <a href="/pages/returns">Returns &amp; refunds</a> policy sets out your rights, including your rights under the Federal Competition and Consumer Protection Act, which we do not attempt to sign away.</li>
+  <li><strong>A reply to every message</strong>, usually within one business day.</li>
+</ul>
+
+<h2>How to reach us</h2>
+<p>You can contact us ${how}, or through the form on our <a href="/pages/contact">contact page</a>. If your question is about an order, quoting the order number gets you an answer much faster.</p>
+<p>If something has gone wrong with an order, please write to us before leaving a review or raising a dispute — in almost every case we can put it right.</p>
+`.trim(),
+  };
+
+  return [about, terms, returns, shipping, privacy];
 }

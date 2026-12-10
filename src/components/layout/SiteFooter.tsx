@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getStoreSettings } from '@/lib/settings';
+import { BUSINESS } from '@/lib/business';
 import { Wordmark } from './Wordmark';
 import { NewsletterForm } from './NewsletterForm';
 
@@ -23,6 +24,12 @@ const COLUMNS: { heading: string; links: [string, string][] }[] = [
   {
     heading: 'House',
     links: [
+      /*
+       * About leads this column deliberately. It is the page that says who
+       * runs the shop and how it buys what it sells, and Google's Shopping
+       * review looks for exactly that before it looks at anything else.
+       */
+      ['About us', '/pages/about'],
       ['Privacy', '/pages/privacy'],
       ['Terms', '/pages/terms'],
     ],
@@ -76,6 +83,31 @@ export async function SiteFooter() {
             )}
           </div>
         )}
+      </div>
+
+      {/*
+        WHO IS SELLING YOU THIS, ON EVERY PAGE.
+
+        These details were already written, accurately, in Terms and Privacy —
+        and that was not enough. Google's Shopping review stopped all 143
+        products from showing in every country on 10 December 2026 for
+        Misrepresentation, whose first requirement is transparency about who
+        the business is and how to reach it. A registered company named only in
+        the small print of a legal page does not meet it.
+
+        The address is a real registered premises and the RC number is
+        checkable against the CAC register, so putting them here costs nothing
+        and is the one claim on this site a sceptical buyer can verify for
+        themselves in under a minute. That is the whole point of it.
+      */}
+      <div className="border-t border-rule">
+        <div className="shell space-y-1.5 py-6">
+          <p className="text-label text-greige">
+            {settings.storeName} is a trading name of {BUSINESS.legalName}
+            {BUSINESS.rcNumber && <> · RC {BUSINESS.rcNumber}</>}
+          </p>
+          <address className="text-label not-italic text-quiet">{BUSINESS.address}</address>
+        </div>
       </div>
 
       <div className="border-t border-rule">

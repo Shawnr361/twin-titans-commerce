@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { ContactForm } from '@/components/commerce/ContactForm';
 import { getStoreSettings } from '@/lib/settings';
+import { BUSINESS } from '@/lib/business';
 
 /**
  * Contact.
@@ -37,8 +38,58 @@ export default async function ContactPage() {
         </p>
       </header>
 
-      <div className="mt-10 max-w-2xl">
-        <ContactForm supportEmail={supportEmail} />
+      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="max-w-2xl">
+          <ContactForm supportEmail={supportEmail} />
+        </div>
+
+        {/*
+          A form alone is not "how customers can interact with you".
+
+          This page offered a box to type into and nothing else — no address,
+          no company, no second route if the form fails. Google's Shopping
+          review flagged the whole catalogue for Misrepresentation on
+          10 December 2026, and the first thing its guidance asks for is a
+          business a customer can see and reach. A contact page that cannot
+          tell you who is on the other end is the clearest possible failure of
+          that, and it is also simply worse for the customer.
+        */}
+        <aside className="space-y-8 border-t border-rule pt-8 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
+          <div>
+            <h2 className="label mb-3">Email</h2>
+            <a href={`mailto:${supportEmail}`} className="link text-body">
+              {supportEmail}
+            </a>
+            <p className="mt-2 text-label text-quiet">We reply within one business day.</p>
+          </div>
+
+          {settings.supportPhone && (
+            <div>
+              <h2 className="label mb-3">Phone</h2>
+              <a
+                href={`tel:${settings.supportPhone.replace(/\s/g, '')}`}
+                className="link text-body"
+              >
+                {settings.supportPhone}
+              </a>
+            </div>
+          )}
+
+          <div>
+            <h2 className="label mb-3">Registered office</h2>
+            <p className="text-body text-greige">{BUSINESS.legalName}</p>
+            {BUSINESS.rcNumber && (
+              <p className="mt-1 text-label text-quiet">
+                RC {BUSINESS.rcNumber} · {BUSINESS.registrar}
+              </p>
+            )}
+            <address className="mt-3 text-body not-italic text-greige">{BUSINESS.address}</address>
+            <p className="mt-3 text-label text-quiet">
+              This is our registered office, not a collection point — orders are delivered by
+              courier.
+            </p>
+          </div>
+        </aside>
       </div>
     </article>
   );
