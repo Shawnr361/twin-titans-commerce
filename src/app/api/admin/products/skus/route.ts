@@ -213,6 +213,7 @@ export async function POST(request: Request) {
             orderLineItem: { variantId: v.id },
             supplierOrder: { status: 'PENDING' },
             NOT: { externalVariantId: sku },
+            note: null, // add-ons share the line item but are another listing
           },
           data: { externalVariantId: sku },
         });

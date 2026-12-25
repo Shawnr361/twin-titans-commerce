@@ -1,4 +1,5 @@
 import { sendDeliveryNotice, sendShippingNotice } from '@/lib/notify';import { prisma } from '../db';
+import { purchasesFor, readAddOns, type PurchaseLine } from './addons';
 import type { Platform } from '../suppliers/types';
 
 /**
@@ -45,7 +46,11 @@ export async function routeOrderToSuppliers(orderId: string): Promise<{
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
-      lineItems: true,
+      lineItems: {
+        include: {
+          variant: { select: { product: { select: { source: { select: { raw: true } } } } } },
+        },
+      },
       supplierOrders: { select: { id: true } },
     },
   });
@@ -64,7 +69,7 @@ export async function routeOrderToSuppliers(orderId: string): Promise<{
   }
 
   const skipped: string[] = [];
-  const bySupplier = new Map<string, typeof order.lineItems>();
+  const bySupplier = new Map<string, PurchaseLine[]>();
 
   for (const item of order.lineItems) {
     if (!item.supplierId || !item.sourceUrl) {
@@ -73,9 +78,15 @@ export async function routeOrderToSuppliers(orderId: string): Promise<{
       );
       continue;
     }
-    const bucket = bySupplier.get(item.supplierId) ?? [];
-    bucket.push(item);
-    bySupplier.set(item.supplierId, bucket);
+    const purchases = purchasesFor(
+      { ...item, supplierId: item.supplierId, sourceUrl: item.sourceUrl },
+      readAddOns(item.variant?.product.source?.raw)
+    );
+    for (const purchase of purchases) {
+      const bucket = bySupplier.get(purchase.supplierId) ?? [];
+      bucket.push(purchase);
+      bySupplier.set(purchase.supplierId, bucket);
+    }
   }
 
   let created = 0;
@@ -87,7 +98,7 @@ export async function routeOrderToSuppliers(orderId: string): Promise<{
       continue;
     }
 
-    const costMinor = items.reduce((sum, i) => sum + i.unitCostMinor * i.quantity, 0);
+    const costMinor = items.reduce((sum, i) => sum + i.costMinor, 0);
 
     await prisma.supplierOrder.create({
       data: {
@@ -100,11 +111,12 @@ export async function routeOrderToSuppliers(orderId: string): Promise<{
         shipTo: shipTo as never,
         items: {
           create: items.map((i) => ({
-            orderLineItemId: i.id,
-            sourceUrl: i.sourceUrl!,
-            externalVariantId: i.supplierVariantId,
-            variantLabel: i.variantTitle,
+            orderLineItemId: i.orderLineItemId,
+            sourceUrl: i.sourceUrl,
+            externalVariantId: i.externalVariantId,
+            variantLabel: i.variantLabel,
             quantity: i.quantity,
+            note: i.note,
           })),
         },
       },
@@ -195,8 +207,9 @@ export async function buildOrderSheet(supplierOrderId: string): Promise<OrderShe
     sku: i.externalVariantId ?? '—',
     variant: i.variantLabel ?? 'Default',
     quantity: i.quantity,
-    title: i.orderLineItem?.productTitle ?? null,
-    imageUrl: i.orderLineItem?.imageUrl ?? null,
+    /* An add-on is a different object from the thing the customer's line shows. */
+    title: i.note ?? i.orderLineItem?.productTitle ?? null,
+    imageUrl: i.note ? null : (i.orderLineItem?.imageUrl ?? null),
   }));
 
   const addressBlock = [

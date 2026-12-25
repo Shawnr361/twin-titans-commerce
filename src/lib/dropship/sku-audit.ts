@@ -187,6 +187,8 @@ export async function runSkuAuditBatch(): Promise<SkuAuditResult> {
             orderLineItem: { variantId: variant.id },
             supplierOrder: { status: 'PENDING' },
             NOT: { externalVariantId: verdict.skuId },
+            /* Add-ons share the line item but are a different listing. */
+            note: null,
           },
           data: { externalVariantId: verdict.skuId },
         });

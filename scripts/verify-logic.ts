@@ -27,6 +27,7 @@ import { provinceFor } from '../src/lib/dropship/address';
 import { findOrderNumber, refusalMessage } from '../src/lib/dropship/aliexpress-reply';
 import { stripInventedClaims } from '../src/lib/copywriter';
 import { isFaithfulTitle, tidyTitleAnswer } from '../src/lib/suppliers/shopTitle';
+import { purchasesFor, readAddOns } from '../src/lib/dropship/addons';
 import { shippingFor } from '../src/lib/shipping';
 import { countryByName } from '../src/lib/countries';
 import {
@@ -1176,6 +1177,20 @@ void (async () => {
       d.handle === 'about' || d.bodyHtml.includes(BUSINESS.legalName)
     );
   }
+
+  /* A bundle is one sale and two purchases: the second must never be lost. */
+  const oil = { label: '100ml oil', supplierId: 's2', sourceUrl: 'u2', skuId: 'k2', costMinor: 200 };
+  const bought = purchasesFor(
+    { id: 'l1', supplierId: 's1', sourceUrl: 'u1', supplierVariantId: 'k1', variantTitle: 'White / UK', quantity: 2, unitCostMinor: 1000 },
+    readAddOns({ addOns: [oil] })
+  );
+  assert('a bundle buys the item and its add-on', bought.length === 2 && bought[1].externalVariantId === 'k2' && bought[1].supplierId === 's2');
+  assert('both are bought in the quantity sold', bought.every((b) => b.quantity === 2));
+  assert('and the add-on cost is not counted twice', bought[0].costMinor === 1600 && bought[1].costMinor === 400);
+  assert('a product without add-ons is unchanged', readAddOns({ videos: [] }).length === 0 && readAddOns(null).length === 0);
+  let skuless = false;
+  try { readAddOns({ addOns: [{ label: 'oil', supplierId: 's', sourceUrl: 'u' }] }); } catch { skuless = true; }
+  assert('an add-on with no SKU is refused, not mis-ordered', skuless);
 
   console.log(
     `\n${failures === 0 ? '✓ ALL CHECKS PASSED' : `✗ ${failures} CHECK(S) FAILED`}\n`
