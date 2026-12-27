@@ -4,6 +4,7 @@
  *
  *   npx tsx scripts/verify-logic.ts
  */
+import { readFileSync } from 'node:fs';
 import { cleanOptionLabel, cleanOptionLabels } from '../src/lib/suppliers/optionLabel';
 import { isPlaceholderOptions, realVariants } from '../src/lib/suppliers/variants';
 import { parseSupplierUrl, stripTracking } from '../src/lib/suppliers/parse';
@@ -1191,6 +1192,36 @@ void (async () => {
   let skuless = false;
   try { readAddOns({ addOns: [{ label: 'oil', supplierId: 's', sourceUrl: 'u' }] }); } catch { skuless = true; }
   assert('an add-on with no SKU is refused, not mis-ordered', skuless);
+
+  /*
+   * The React Server Components RCE floor (CVE-2025-55182, "React2Shell").
+   *
+   * The flaw is in how RSC deserialises a request payload, so it is reachable
+   * before any login — a store page is enough. The fix ships per release line,
+   * and this project sits on Next 15.5 and React 19.2, where the patched
+   * releases are 15.5.7 and 19.2.3.
+   *
+   * The declared range is checked, not the installed tree, because the range
+   * is what a fresh install floors at and what a scanner reads: this repo was
+   * reported to the host as vulnerable purely because package.json still said
+   * ^15.1.6, long after the lockfile had moved on. Moving to a different
+   * release line should fail this check and be re-read against the advisory
+   * rather than waved through.
+   */
+  const declared = JSON.parse(readFileSync('package.json', 'utf8')).dependencies as Record<
+    string,
+    string
+  >;
+  const floor = (range: string) => (range.match(/\d+/g) ?? []).map(Number);
+  const atLeast = (range: string, min: [number, number, number]) => {
+    const [maj, min_, patch] = floor(range);
+    return maj === min[0] && min_ === min[1] && patch >= min[2];
+  };
+  assert('Next is floored at the React2Shell fix', atLeast(declared.next, [15, 5, 7]));
+  assert(
+    'React is floored at the React2Shell fix',
+    atLeast(declared.react, [19, 2, 3]) && atLeast(declared['react-dom'], [19, 2, 3])
+  );
 
   console.log(
     `\n${failures === 0 ? '✓ ALL CHECKS PASSED' : `✗ ${failures} CHECK(S) FAILED`}\n`
