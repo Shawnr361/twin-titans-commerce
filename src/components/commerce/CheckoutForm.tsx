@@ -319,6 +319,10 @@ export function CheckoutForm({
               </button>
             )}
 
+            {flutterwaveEnabled && (
+              <p className="text-center text-label text-greige">Card or bank transfer, in naira</p>
+            )}
+
             {paypalEnabled && (
               /*
                 PayPal's own navy, with the wordmark set in type — as with

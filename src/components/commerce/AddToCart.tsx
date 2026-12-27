@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Magnetic } from '@/components/motion/Magnetic';
 import { IconBag, IconCheck, IconMinus, IconPlus } from '@/components/icons';
 import { CART_CHANGED_EVENT, openCartDrawer } from './CartDrawer';
@@ -80,6 +80,23 @@ export function AddToCart({
   const selected = variants.find((v) => v.id === selectedId) ?? variants[0];
 
   /*
+   * On a phone the buy buttons scroll away while the shopper reads, and an ad
+   * visitor who is convinced halfway down should not have to hunt for them.
+   * The bar shows only once the real buttons are above the viewport.
+   */
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [scrolledPast, setScrolledPast] = useState(false);
+  useEffect(() => {
+    const el = actionsRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) =>
+      setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < 0)
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  /*
    * Computed across the whole set, not per button: telling "Default" from
    * "Default" requires knowing the others exist.
    */
@@ -129,13 +146,11 @@ export function AddToCart({
       });
 
       if (buyNow) {
-        // Buy-now skips the cart entirely, so this is the only place the
-        // checkout intent is observable for it.
-        trackClient('InitiateCheckout', {
-          currency,
-          value: fromMinor(selected.priceMinor * quantity, currency),
-          contents,
-        });
+        /*
+         * No InitiateCheckout here: the checkout page fires it on arrival.
+         * Sending it from both counted every buy-now twice, which halves the
+         * apparent cost per checkout and teaches the ad platform a lie.
+         */
         router.push('/checkout');
         return;
       }
@@ -208,7 +223,7 @@ export function AddToCart({
       )}
 
       {/* Quantity + actions */}
-      <div className="space-y-3">
+      <div ref={actionsRef} className="space-y-3">
         <div className="flex items-stretch gap-3">
           <div className="flex items-center border border-ruleStrong">
             <button
@@ -255,6 +270,25 @@ export function AddToCart({
           Buy it now
         </button>
       </div>
+
+      {/* pr-28 leaves the corner to the chat button, which floats above this. */}
+      {scrolledPast && selected.available && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-rule bg-[rgb(var(--paper))] py-3 pl-5 pr-28 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+          <Price
+            minor={selected.priceMinor}
+            currency={currency}
+            className="font-display text-body text-onyx"
+          />
+          <button
+            type="button"
+            onClick={() => add(true)}
+            disabled={busy}
+            className="btn btn-primary flex-1 !px-3"
+          >
+            {busy ? 'Adding…' : 'Buy now'}
+          </button>
+        </div>
+      )}
 
       {!selected.available && (
         <p className="text-body text-warn">

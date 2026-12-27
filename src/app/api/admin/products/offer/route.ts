@@ -31,6 +31,8 @@ const schema = z.object({
   descriptionHtml: z.string().min(50).optional(),
   seoTitle: z.string().max(120).optional(),
   seoDescription: z.string().max(200).optional(),
+  /** Variant ids, first shown first. The first is what the page opens on. */
+  order: z.array(z.string()).optional(),
   images: z.array(z.string().url()).min(1).max(20).optional(),
   /** Buy the main item from this AliExpress listing, with a SKU per variant. */
   supplier: z
@@ -269,6 +271,7 @@ export async function POST(request: Request) {
         prisma.variant.update({
           where: { id: r.id },
           data: {
+            ...(input.order?.includes(r.id) ? { position: input.order.indexOf(r.id) } : {}),
             supplierVariantId: r.skuId,
             costMinor: r.costMinor,
             priceMinor: r.priceMinor,

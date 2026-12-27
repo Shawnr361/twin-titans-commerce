@@ -275,7 +275,7 @@ export default async function ProductPage({
       }
     }
     return names
-      .map((name) => ({ name, values: survivingOptionValues(specVariants, name) }))
+      .map((name) => ({ name, values: [...new Set(survivingOptionValues(specVariants, name))] }))
       .filter((spec) => spec.values.length > 0);
   })();
 
@@ -515,7 +515,14 @@ export default async function ProductPage({
                   at checkout, which is where carts get abandoned.
                 */}
                 <dd className="ml-auto text-right text-body text-greige">
-                  {settings.shippingFlatMinor > 0 ? (
+                  {/*
+                    An item already over the free-delivery line ships free on its
+                    own. Leading with a charge nobody buying it will pay is a
+                    reason to leave that is not even true.
+                  */}
+                  {settings.freeShippingOverMinor > 0 && cheapest >= settings.freeShippingOverMinor ? (
+                    <span className="block text-onyx">Free delivery in Nigeria</span>
+                  ) : settings.shippingFlatMinor > 0 ? (
                     <span className="block text-onyx">
                       {/*
                         Price, not formatMoney: a shopper who switched to USD
@@ -598,8 +605,9 @@ export default async function ProductPage({
                 <IconReturn size={19} className="shrink-0 text-brass" />
                 <dt className="label shrink-0">Returns</dt>
                 <dd className="ml-auto text-right text-body text-greige">
+                  Within 7 days ·{' '}
                   <Link href="/pages/returns" className="link">
-                    See our policy
+                    see our policy
                   </Link>
                 </dd>
               </div>
